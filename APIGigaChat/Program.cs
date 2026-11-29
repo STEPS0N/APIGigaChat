@@ -1,5 +1,11 @@
-﻿using Newtonsoft.Json;
+﻿using APIGigaChat.Models.Response;
+using Newtonsoft.Json;
+using System.Text;
+using System;
 using System.Net.Security;
+using System.Security.Principal;
+using System.Threading.Tasks;
+using APIGigaChat.Models;
 
 namespace APIGigaChat
 {
@@ -8,9 +14,9 @@ namespace APIGigaChat
         static string ClientId = "01a22642-9ba8-7940-8e5a-367773ff3310";
         static string AuthorisationKey = "MDFhMjI2NDItOWJhOC03OTQwLThlNWEtMzY3NzczZmYzMzEwOjMyMzFkOTQ1LTc3N2UtNDY5NC1iNGE3LTA0YjgxODhlMTM5Zg==";
 
-        static void Main(string[] args)
+        static async Task Main(string[] args)
         {
-            
+            string Token = await GetToken(ClientId, AuthorisationKey);
         }
 
         public static async Task<string> GetToken(string rqUID, string bearer)
@@ -22,7 +28,7 @@ namespace APIGigaChat
             {
                 Handler.ServerCertificateCustomValidationCallback = (message, cert, chain, sslPolicyErrors) => true;
 
-                using (HttpClient Client = new HttpClient())
+                using (HttpClient Client = new HttpClient(Handler))
                 {
                     HttpRequestMessage Request = new HttpRequestMessage(HttpMethod.Post, Url);
 
@@ -48,6 +54,55 @@ namespace APIGigaChat
                 }
             }
             return ReturnToken;
+        }
+
+        public static async Task<ResponseMessage> GetAnswer(string token, string message)
+        {
+            ResponseMessage responseMessage = null;
+
+            string Url = "https://api.giga.chat/v1/chat/completions";
+
+            using (HttpClientHandler Handler = new HttpClientHandler())
+            {
+                Handler.ServerCertificateCustomValidationCallback = (message, cert, chain, sslPolicyErrors) => true;
+
+                using (HttpClient Client = new HttpClient(Handler))
+                {
+                    HttpRequestMessage Request = new HttpRequestMessage(HttpMethod.Post, Url);
+
+                    Request.Headers.Add("Accept", "application/json");
+                    Request.Headers.Add("Authorization", $"Bearer {token}");
+
+                    Request DataRequest = new Request()
+                    {
+                        model = "GigaChat",
+                        stream = false,
+                        repetition_penalty = 1,
+                        messages = new List<Request.Message>()
+                        {
+                            new Request.Message()
+                            {
+                                role = "user",
+                                content = message
+                            }
+                        }
+                    };
+
+                    string JsonContent = JsonConvert.SerializeObject(DataRequest);
+
+                    Request.Content = new StringContent(JsonContent, Encoding.UTF8, "application/json");
+
+                    HttpResponseMessage Response = await Client.SendAsync(Request);
+
+                    if (Response.IsSuccessStatusCode)
+                    {
+                        string ResponseContent = await Response.Content.ReadAsStringAsync();
+
+                        responseMessage = JsonConvert.DeserializeObject<ResponseMessage>(ResponseContent);
+                    }
+                }
+            }
+            return responseMessage;
         }
     }
 }
